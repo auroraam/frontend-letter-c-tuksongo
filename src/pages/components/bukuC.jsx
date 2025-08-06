@@ -66,14 +66,17 @@ const BukuC = () => {
     }
   };
 
-  const filteredBuku = buku.filter((item) => {
-    const query = searchQuery.toLowerCase();
-    return (
-      item.buku_pemilik?.toLowerCase().includes(query) ||
-      item.buku_address?.toLowerCase().includes(query) ||
-      item.buku_number?.toString().includes(query)
-    );
-  });
+  const filteredBuku = searchQuery.trim() === ""
+  ? buku
+  : buku.filter((item) => {
+      const query = searchQuery.toLowerCase();
+      return (
+        item.buku_pemilik?.toLowerCase() === query ||
+        item.buku_address?.toLowerCase() === query ||
+        item.buku_number?.toString() === query // exact match hanya untuk nomor
+      );
+    });
+
 
   const sortedBuku = [...filteredBuku].sort((a, b) => {
   const valA = a[sortKey];

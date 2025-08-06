@@ -65,17 +65,19 @@ const Perpindahan = () => {
     }
   };
 
-  const filteredPerpindahan = perpindahan.filter((item) => {
-    const query = searchQuery.toLowerCase();
-    return (
-      (item.perpindahan_asal || "").toString().toLowerCase().includes(query) ||
-      (item.perpindahan_tujuan || "").toString().toLowerCase().includes(query) ||
-      (item.perpindahan_luas_ha || "").toString().toLowerCase().includes(query) ||
-      (item.perpindahan_luas_m2 || "").toString().toLowerCase().includes(query) ||
-      (item.perpindahan_tahun || "").toString().toLowerCase().includes(query) ||
-      (item.perpindahan_alasan || "").toString().toLowerCase().includes(query) 
-    );
-  });
+  const filteredPerpindahan = searchQuery.trim() === ""
+  ? perpindahan
+  : perpindahan.filter((item) => {
+      const query = searchQuery.toLowerCase();
+      return (
+        item.perpindahan_asal?.toString() === query ||
+        item.perpindahan_tujuan?.toString() === query ||
+        item.perpindahan_luas_ha?.toString() === query ||
+        item.perpindahan_luas_m2?.toString() === query ||
+        item.perpindahan_tahun?.toLowerCase() === query ||
+        item.perpindahan_alasan?.toLowerCase() === query
+      );
+    });
 
   const sortedPerpindahan = [...filteredPerpindahan].sort((a, b) => {
   const valA = a[sortKey];

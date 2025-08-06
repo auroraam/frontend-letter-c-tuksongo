@@ -7,6 +7,8 @@ import DeletePopUp from './deletePopUp';
 
 const Data = () => {
   const router = useRouter();
+  const [expandedRows, setExpandedRows] = useState([]);
+  const [perpindahan, setPerpindahan] = useState([]);
   const [data, setData] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [sortKey, setSortKey] = useState('data_no_persil');
@@ -29,6 +31,11 @@ const Data = () => {
           isOpen: false,
           message: "",
         });
+  const toggleRow = (id) => {
+      setExpandedRows((prev) =>
+        prev.includes(id) ? prev.filter((rowId) => rowId !== id) : [...prev, id]
+      );
+    };
 
   useEffect(() => {
     const fetchData = async () => {
@@ -39,8 +46,12 @@ const Data = () => {
       message: "Tunggu sebentar",
     });
       try {
-        const res = await axios.get(`${process.env.NEXT_PUBLIC_BACKEND_BASEURL}/data`);
+        const [res, perpindahanRes] = await Promise.all([
+          axios.get(`${process.env.NEXT_PUBLIC_BACKEND_BASEURL}/data`),
+          axios.get(`${process.env.NEXT_PUBLIC_BACKEND_BASEURL}/perpindahan`)
+        ]);
         setData(res.data.datas || []);
+        setPerpindahan(perpindahanRes.data.perpindahans || []);
         setIsLoading(false);
         setPopup(prev => ({ ...prev, isOpen: false }));
       } catch (error) {
@@ -66,20 +77,22 @@ const Data = () => {
     }
   };
 
-  const filteredData = data.filter((item) => {
-    const query = searchQuery.toLowerCase();
-    return (
-      item.buku_number?.toString().includes(query) ||
-      item.data_no_persil?.toLowerCase().includes(query) ||
-      item.data_kelas_desa?.toLowerCase().includes(query) ||
-      item.data_klasifikasi_tanah?.toString().includes(query) ||
-      item.data_luas_ha?.toString().includes(query) ||
-      item.data_luas_m2?.toString().includes(query) ||
-      item.data_ipd_rp?.toLowerCase().includes(query) ||
-      item.data_ipd_s?.toLowerCase().includes(query) ||
-      item.data_ket?.toLowerCase().includes(query)
-    );
-  });
+  const filteredData = searchQuery.trim() === ""
+  ? data
+  : data.filter((item) => {
+      const query = searchQuery.toLowerCase();
+      return (
+        item.buku_number?.toString() === query ||
+        item.data_no_persil?.toLowerCase() === query ||
+        item.data_kelas_desa?.toLowerCase() === query ||
+        item.data_klasifikasi_tanah?.toString() === query ||
+        item.data_luas_ha?.toString() === query ||
+        item.data_luas_m2?.toString() === query ||
+        item.data_ipd_rp?.toLowerCase() === query ||
+        item.data_ipd_s?.toLowerCase() === query ||
+        item.data_ket?.toLowerCase() === query
+      );
+    });
 
   const sortedData = [...filteredData].sort((a, b) => {
   const valA = a[sortKey];
@@ -212,8 +225,20 @@ const sortIcon = (key) => sortKey === key ? (sortOrder === 'asc' ? '↑' : '↓'
             </thead>
             <tbody>
               {sortedData.map((item, index) => (
+                <React.Fragment key={item._id}>
                 <tr key={item._id} className='hover:bg-gray-100 cursor-pointer' onClick={() => handleRowClick(item)}>
-                  <td className='p-3'>{index + 1}</td>
+                  <td className='p-3 flex items-center gap-2'>
+                    <button
+                      className="font-bold text-lg cursor-pointer items-center"
+                      onClick={(e) => {
+                        e.stopPropagation(); // ⛔ mencegah trigger handleRowClick
+                        toggleRow(item._id);
+                      }}
+                    >
+                      {expandedRows.includes(item._id) ? "➖" : "➕"}
+                    </button>
+                    {index + 1}
+                  </td>
                   <td className='p-3'>{item.buku_number}</td>
                   <td className='p-3'>{item.data_klasifikasi_tanah}</td>
                   <td className='p-3'>{item.data_no_persil}</td>
@@ -224,6 +249,28 @@ const sortIcon = (key) => sortKey === key ? (sortOrder === 'asc' ? '↑' : '↓'
                   <td className='p-3'>{item.data_ipd_s}</td>
                   <td className='p-3'>{item.data_ket}</td>
                 </tr>
+                {expandedRows.includes(item._id) && (
+                  <tr>
+                    <td colSpan={9} className="bg-gray-50 p-4">
+                      <strong>Riwayat Perpindahan:</strong>
+                      <ul className="list-disc list-inside mt-2">
+                        {perpindahan
+                          .filter((p) => p.data_id === item._id) // ⬅️ Filter berdasarkan data_id
+                          .map((p) => (
+                            <li key={p._id}>
+                              {p.perpindahan_tahun} → {p.perpindahan_alasan} ke no {p.perpindahan_tujuan}, luas: {p.perpindahan_luas_ha} ha / {p.perpindahan_luas_m2} m² 
+                            </li>
+                          ))}
+                      </ul>
+                        
+                      {/* Jika tidak ada perpindahan */}
+                      {perpindahan.filter((p) => p.data_id === item._id).length === 0 && (
+                        <div className="italic text-gray-500">Tidak ada riwayat perpindahan.</div>
+                      )}
+                    </td>
+                  </tr>
+                )}
+                </React.Fragment>
               ))}
             </tbody>
           </table>

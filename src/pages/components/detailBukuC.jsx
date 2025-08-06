@@ -7,8 +7,10 @@ import DeletePopUp from './deletePopUp';
 
 const DetailBukuC = () => {
     const router = useRouter();
+    const [expandedRows, setExpandedRows] = useState([]);
       const { id } = router.query; // id = buku c
   const [data, setData] = useState([]);
+  const [perpindahan, setPerpindahan] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [sortKey, setSortKey] = useState('data_no_persil');
   const [sortOrder, setSortOrder] = useState('asc');
@@ -31,6 +33,12 @@ const DetailBukuC = () => {
         message: "",
       });
 
+    const toggleRow = (id) => {
+      setExpandedRows((prev) =>
+        prev.includes(id) ? prev.filter((rowId) => rowId !== id) : [...prev, id]
+      );
+    };
+
   useEffect(() => {
     if (!id) return;
     const fetchData = async () => {
@@ -41,13 +49,15 @@ const DetailBukuC = () => {
       message: "Tunggu sebentar",
     });
       try {
-        const [dataRes, bukuRes] = await Promise.all([
+        const [dataRes, bukuRes, perpindahanRes] = await Promise.all([
         axios.get(`${process.env.NEXT_PUBLIC_BACKEND_BASEURL}/data/buku?bukuCId=${id}`),
-        axios.get(`${process.env.NEXT_PUBLIC_BACKEND_BASEURL}/buku/id?bukuCId=${id}`)
+        axios.get(`${process.env.NEXT_PUBLIC_BACKEND_BASEURL}/buku/id?bukuCId=${id}`),
+        axios.get(`${process.env.NEXT_PUBLIC_BACKEND_BASEURL}/perpindahan/buku?bukuCId=${id}`)
       ]);
 
       setData(dataRes.data.datas || []);
       setSelectedBuku(bukuRes.data.bukuC || null);
+      setPerpindahan(perpindahanRes.data.perpindahan || []);
       setIsLoading(false);
       setPopup(prev => ({ ...prev, isOpen: false }));
       } catch (error) {
@@ -217,8 +227,20 @@ const sortIcon = (key) => sortKey === key ? (sortOrder === 'asc' ? '↑' : '↓'
             </thead>
             <tbody>
               {sortedData.map((item, index) => (
+                <React.Fragment key={item._id}>
                 <tr key={item._id} className='hover:bg-gray-100 cursor-pointer' onClick={() => handleRowClick(item)}>
-                  <td className='p-3'>{index + 1}</td>
+                  <td className='p-3 flex items-center gap-2'>
+                    <button
+                      className="font-bold text-lg cursor-pointer items-center"
+                      onClick={(e) => {
+                        e.stopPropagation(); // ⛔ mencegah trigger handleRowClick
+                        toggleRow(item._id);
+                      }}
+                    >
+                      {expandedRows.includes(item._id) ? "➖" : "➕"}
+                    </button>
+                    {index + 1}
+                  </td>
                   <td className='p-3'>{item.data_no_persil}</td>
                   <td className='p-3'>{item.data_kelas_desa}</td>
                   <td className='p-3'>{item.data_klasifikasi_tanah}</td>
@@ -228,6 +250,28 @@ const sortIcon = (key) => sortKey === key ? (sortOrder === 'asc' ? '↑' : '↓'
                   <td className='p-3'>{item.data_ipd_s}</td>
                   <td className='p-3'>{item.data_ket}</td>
                 </tr>
+                {expandedRows.includes(item._id) && (
+  <tr>
+    <td colSpan={9} className="bg-gray-50 p-4">
+      <strong>Riwayat Perpindahan:</strong>
+      <ul className="list-disc list-inside mt-2">
+        {perpindahan
+          .filter((p) => p.data_id === item._id) // ⬅️ Filter berdasarkan data_id
+          .map((p) => (
+            <li key={p._id}>
+              {p.perpindahan_tahun} → {p.perpindahan_alasan} ke no {p.perpindahan_tujuan}, luas: {p.perpindahan_luas_ha} ha / {p.perpindahan_luas_m2} m² 
+            </li>
+          ))}
+      </ul>
+
+      {/* Jika tidak ada perpindahan */}
+      {perpindahan.filter((p) => p.data_id === item._id).length === 0 && (
+        <div className="italic text-gray-500">Tidak ada riwayat perpindahan.</div>
+      )}
+    </td>
+  </tr>
+)}
+                </React.Fragment>
               ))}
             </tbody>
           </table>
